@@ -1,0 +1,1284 @@
+<!DOCTYPE html>
+<html lang="ja" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ガチャ石管理">
+  <title>ガチャ石＆ログイン管理ダッシュボード</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'Noto Sans JP', 'sans-serif'],
+          },
+          boxShadow: {
+            'card-active': '0 10px 25px -5px rgba(0, 0, 0, 0.28), 0 8px 10px -6px rgba(0, 0, 0, 0.12)',
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    /* カスタムスクロールバーとタッチ操作最適化 */
+    * {
+      -webkit-tap-highlight-color: transparent;
+      user-select: none;
+    }
+    input, textarea, select {
+      user-select: auto;
+    }
+    body {
+      font-family: 'Inter', 'Noto Sans JP', sans-serif;
+      overscroll-behavior-y: none;
+    }
+    /* iPad縦・横どちらでも確実に2列×3段（640px以上）を維持 */
+    .ipad-grid-2x3 {
+      display: grid;
+      grid-template-columns: repeat(1, minmax(0, 1fr));
+    }
+    @media (min-width: 600px) {
+      .ipad-grid-2x3 {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    /* 忘却前夜用のシルバーメタリックグラデーション */
+    .bg-silver-metallic {
+      background: linear-gradient(135deg, #F8FAFC 0%, #D8DCE3 48%, #9AA3B2 100%);
+    }
+    .badge-silver-metallic {
+      background: linear-gradient(135deg, #FFFFFF 0%, #CBD5E1 55%, #94A3B8 100%);
+      border: 1px solid #E2E8F0;
+    }
+    /* スムーズなトランジション */
+    .card-transition {
+      transition: all 0.22s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+    /* カスタムスクロールバー */
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: rgba(148, 163, 184, 0.4);
+      border-radius: 9999px;
+    }
+  </style>
+</head>
+<body class="bg-slate-100 dark:bg-slate-950 text-slate-900 dark:text-slate-100 min-h-screen flex flex-col transition-colors duration-200">
+
+  <!-- ヘッダー領域（上部余白ゼロでコンパクトに固定） -->
+  <header class="px-4 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 border-b border-slate-200/80 dark:border-slate-800/80 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md sticky top-0 z-20">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-indigo-500 to-purple-500 flex items-center justify-center text-white shadow-sm shrink-0">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M6 3h12l4 6-10 13L2 9Z"/>
+          <path d="M11 3 8 9l4 13 4-13-3-6"/>
+          <path d="M2 9h20"/>
+        </svg>
+      </div>
+      <div>
+        <div class="flex items-center gap-2">
+          <h1 class="text-base sm:text-lg font-extrabold tracking-tight">ガチャ石＆ログイン記録</h1>
+          <span id="login-progress-badge" class="px-2.5 py-0.5 text-xs font-bold rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">
+            0 / 6 完了
+          </span>
+        </div>
+        <p id="current-clock" class="text-xs text-slate-500 dark:text-slate-400 font-medium tabular-nums">
+          読み込み中...
+        </p>
+      </div>
+    </div>
+
+    <!-- 右側コントロールボタン群 -->
+    <div class="flex items-center gap-2">
+      <!-- テーマ切替 -->
+      <button onclick="toggleTheme()" class="p-2.5 rounded-xl bg-slate-200/70 dark:bg-slate-800 hover:bg-slate-300/70 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 transition active:scale-95" title="ダーク/ライト切替">
+        <svg id="theme-icon-sun" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 hidden dark:block" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
+        <svg id="theme-icon-moon" xmlns="http://www.w3.org/2000/svg" class="w-5 h-5 block dark:hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
+      </button>
+
+      <!-- バックアップ・データ管理 -->
+      <button onclick="openBackupModal()" class="px-3 py-2.5 rounded-xl bg-slate-200/70 dark:bg-slate-800 hover:bg-slate-300/70 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition active:scale-95">
+        <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" x2="12" y1="3" y2="15"/></svg>
+        <span>データ管理</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- メインコンテンツ：ヘッダー直下に2列 × 3段グリッドを配置 -->
+  <main class="flex-1 p-3 sm:p-4 max-w-7xl w-full mx-auto">
+    <div id="games-grid" class="ipad-grid-2x3 gap-3 sm:gap-3.5">
+      <!-- JavaScriptで全6枚のカードを生成 -->
+    </div>
+  </main>
+
+  <!-- トースト通知（alert代替） -->
+  <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none flex flex-col items-center gap-2"></div>
+
+  <!-- ========================================== -->
+  <!-- モーダル1: 電卓風テンキー入力ポップアップ     -->
+  <!-- ========================================== -->
+  <div id="numpad-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-3xl w-full max-w-sm shadow-2xl overflow-hidden">
+      <!-- モーダルヘッダー -->
+      <div class="px-5 py-3.5 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div>
+          <span id="numpad-game-name" class="text-xs font-bold uppercase tracking-wider text-slate-400">ゲーム名</span>
+          <h3 id="numpad-field-label" class="text-base font-bold">現在の石の数を入力</h3>
+        </div>
+        <button onclick="closeNumpadModal()" class="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- 数値ディスプレイ -->
+      <div class="p-4 bg-slate-50 dark:bg-slate-950/60">
+        <div class="bg-white dark:bg-slate-900 border-2 border-indigo-500/50 rounded-2xl px-4 py-3 flex items-baseline justify-between">
+          <span class="text-xs font-semibold text-slate-400">入力値</span>
+          <div class="text-right">
+            <span id="numpad-display" class="text-3xl font-black tracking-tight tabular-nums text-slate-900 dark:text-white">0</span>
+            <span id="numpad-unit" class="text-sm font-bold text-slate-400 ml-1">個</span>
+          </div>
+        </div>
+
+        <!-- クイック増減ボタン -->
+        <div id="numpad-quick-buttons" class="grid grid-cols-4 gap-1.5 mt-2.5">
+          <!-- JSで動的生成 -->
+        </div>
+      </div>
+
+      <!-- テンキーパッド -->
+      <div class="p-4 grid grid-cols-3 gap-2 bg-white dark:bg-slate-900">
+        <button onclick="numpadPress('7')" class="py-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xl font-bold active:scale-95 transition">7</button>
+        <button onclick="numpadPress('8')" class="py-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xl font-bold active:scale-95 transition">8</button>
+        <button onclick="numpadPress('9')" class="py-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xl font-bold active:scale-95 transition">9</button>
+        
+        <button onclick="numpadPress('4')" class="py-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xl font-bold active:scale-95 transition">4</button>
+        <button onclick="numpadPress('5')" class="py-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xl font-bold active:scale-95 transition">5</button>
+        <button onclick="numpadPress('6')" class="py-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xl font-bold active:scale-95 transition">6</button>
+        
+        <button onclick="numpadPress('1')" class="py-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xl font-bold active:scale-95 transition">1</button>
+        <button onclick="numpadPress('2')" class="py-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xl font-bold active:scale-95 transition">2</button>
+        <button onclick="numpadPress('3')" class="py-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xl font-bold active:scale-95 transition">3</button>
+        
+        <button onclick="numpadClear()" class="py-3.5 rounded-2xl bg-rose-100 dark:bg-rose-950/60 text-rose-600 dark:text-rose-400 hover:bg-rose-200 dark:hover:bg-rose-900/60 text-base font-bold active:scale-95 transition">C</button>
+        <button onclick="numpadPress('0')" class="py-3.5 rounded-2xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-xl font-bold active:scale-95 transition">0</button>
+        <button onclick="numpadBackspace()" class="py-3.5 rounded-2xl bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-base font-bold flex items-center justify-center active:scale-95 transition">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 4H8l-7 8 7 8h13a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2z"/><line x1="18" y1="9" x2="12" y2="15"/><line x1="12" y1="9" x2="18" y2="15"/></svg>
+        </button>
+      </div>
+
+      <!-- 確定ボタン -->
+      <div class="px-4 pb-4 flex gap-2">
+        <button onclick="confirmNumpad(false)" class="flex-1 py-3.5 rounded-2xl bg-slate-200 dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-bold text-sm hover:opacity-90 active:scale-98 transition">
+          数値のみ更新
+        </button>
+        <button onclick="confirmNumpad(true)" class="flex-[1.4] py-3.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm shadow-lg shadow-indigo-500/25 active:scale-98 transition">
+          更新して今日の記録に保存
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- モーダル2: 履歴・推移グラフモーダル          -->
+  <!-- ========================================== -->
+  <div id="history-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-3 sm:p-6">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-3xl w-full max-w-2xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden">
+      <!-- ヘッダー -->
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <span id="history-color-dot" class="w-4 h-4 rounded-full inline-block"></span>
+          <h3 id="history-modal-title" class="text-lg font-extrabold">履歴と推移グラフ</h3>
+        </div>
+        <button onclick="closeHistoryModal()" class="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- ボディ -->
+      <div class="p-5 overflow-y-auto custom-scroll space-y-5 flex-1">
+        <!-- 推移グラフエリア -->
+        <div class="bg-slate-50 dark:bg-slate-950/70 border border-slate-200/80 dark:border-slate-800 rounded-2xl p-4">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-bold text-slate-500 dark:text-slate-400">ガチャ可能回数（連数）の推移</span>
+            <span id="chart-summary" class="text-xs font-bold text-indigo-500"></span>
+          </div>
+          <div class="w-full h-44 relative" id="chart-container">
+            <!-- SVGグラフを描画 -->
+          </div>
+        </div>
+
+        <!-- 履歴テーブル -->
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <h4 class="text-sm font-bold text-slate-700 dark:text-slate-300">日別ログイン・石数記録</h4>
+            <span class="text-xs text-slate-400">最新30件を表示</span>
+          </div>
+          <div class="border border-slate-200 dark:border-slate-800 rounded-2xl overflow-hidden">
+            <table class="w-full text-left border-collapse text-sm">
+              <thead>
+                <tr class="bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-300 text-xs">
+                  <th class="py-2.5 px-3 font-bold">ゲーム内日付</th>
+                  <th class="py-2.5 px-3 font-bold">記録時刻</th>
+                  <th class="py-2.5 px-3 font-bold text-right" id="history-col-stones">所持石</th>
+                  <th class="py-2.5 px-3 font-bold text-right">前回比</th>
+                  <th class="py-2.5 px-3 font-bold text-right">合計連数</th>
+                  <th class="py-2.5 px-2 font-bold text-center w-10">削除</th>
+                </tr>
+              </thead>
+              <tbody id="history-table-body" class="divide-y divide-slate-200 dark:divide-slate-800 tabular-nums">
+                <!-- JSで生成 -->
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- モーダル3: ゲーム個別設定モーダル            -->
+  <!-- ========================================== -->
+  <div id="settings-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-3xl w-full max-w-md shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h3 id="settings-modal-title" class="text-lg font-extrabold">ゲーム設定</h3>
+        <button onclick="closeSettingsModal()" class="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <div>
+          <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1.5">1連あたりの必要石数</label>
+          <div class="flex items-center gap-2">
+            <input type="number" id="setting-rate-input" min="1" max="99999" class="w-full px-4 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-bold text-lg focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <span class="text-sm font-bold text-slate-500 shrink-0">個 / 1連</span>
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1.5">日付切り替え時間（リセット時刻）</label>
+          <select id="setting-reset-input" class="w-full px-4 py-3 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-bold text-base focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            <!-- JSで0時〜23時を生成 -->
+          </select>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1.5">メモ（ガチャ目標・天井カウントなど）</label>
+          <input type="text" id="setting-memo-input" placeholder="例：〇〇復刻まで貯蓄！天井300連" class="w-full px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500">
+        </div>
+      </div>
+
+      <div class="px-5 py-4 bg-slate-50 dark:bg-slate-950/60 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2">
+        <button onclick="closeSettingsModal()" class="px-4 py-2.5 rounded-xl bg-slate-200 dark:bg-slate-800 text-sm font-bold">キャンセル</button>
+        <button onclick="saveGameSettings()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold shadow-md">設定を保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ========================================== -->
+  <!-- モーダル4: バックアップ（JSON書き出し/読込）  -->
+  <!-- ========================================== -->
+  <div id="backup-modal" class="fixed inset-0 z-40 hidden items-center justify-center bg-black/60 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-3xl w-full max-w-lg shadow-2xl overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+        <h3 class="text-lg font-extrabold">データ管理・バックアップ</h3>
+        <button onclick="closeBackupModal()" class="p-2 rounded-full hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-400">
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <p class="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">
+          記録したデータはすべてお使いのiPad（ブラウザ内）に自動保存されています。機種変更やキャッシュ消去に備えて、JSONテキストとしてバックアップを保存・復元できます。
+        </p>
+
+        <div class="flex gap-2">
+          <button onclick="exportJsonToClipboard()" class="flex-1 py-3 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold flex items-center justify-center gap-2 shadow-sm active:scale-98 transition">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/></svg>
+            データをコピーする
+          </button>
+          <button onclick="downloadJsonFile()" class="py-3 px-4 rounded-xl bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-sm font-bold flex items-center justify-center gap-1.5 active:scale-98 transition">
+            <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+            ファイル保存
+          </button>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-slate-500 dark:text-slate-400 mb-1">バックアップデータ（書き出し／貼り付けて復元）</label>
+          <textarea id="backup-textarea" rows="5" placeholder="ここにバックアップJSONが表示されます。復元したい場合はJSONを貼り付けて「データを復元」を押してください。" class="w-full p-3 rounded-xl bg-slate-100 dark:bg-slate-950 border border-slate-300 dark:border-slate-700 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500"></textarea>
+        </div>
+
+        <div class="flex justify-end">
+          <button onclick="importJsonFromTextarea()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-sm font-bold shadow-sm active:scale-98 transition">
+            貼り付けたデータで復元する
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. 全6タイトルの初期マスターデータ定義
+    //    配置順（2列 × 3段）:
+    //    1段目: エイトリ / スパリク
+    //    2段目: リバース：1999 / 忘却前夜
+    //    3段目: ネオアテ / ツイステ
+    // ==========================================
+    const DEFAULT_GAMES = [
+      {
+        id: '18trip',
+        name: 'エイトリ',
+        color: '#9FE405',
+        btnTextColor: '#111827',
+        borderAccent: '#9FE405',
+        isSilver: false,
+        isDarkAccent: false,
+        resetHour: 0,
+        rate: 30,
+        hasMonologue: false,
+        stoneName: 'ダイヤ',
+        stones: 0,
+        monologue: 0,
+        memo: '',
+        history: []
+      },
+      {
+        id: 'sparik',
+        legacyIds: ['spariku'],
+        name: 'スパリク',
+        color: '#33CCFF',
+        btnTextColor: '#0F172A',
+        borderAccent: '#33CCFF',
+        isSilver: false,
+        isDarkAccent: false,
+        resetHour: 4,
+        rate: 150,
+        hasMonologue: false,
+        stoneName: '石',
+        stones: 0,
+        monologue: 0,
+        memo: '',
+        history: []
+      },
+      {
+        id: 'reverse1999',
+        legacyIds: ['reverse'],
+        name: 'リバース：1999',
+        color: '#C45B2A',
+        btnTextColor: '#FFFFFF',
+        borderAccent: '#C45B2A',
+        isSilver: false,
+        isDarkAccent: false,
+        resetHour: 5,
+        rate: 180,
+        hasMonologue: true,
+        stoneName: '雨の雫',
+        stones: 0,
+        monologue: 0,
+        memo: '',
+        history: []
+      },
+      {
+        id: 'morimens',
+        legacyIds: ['boukyaku'],
+        name: '忘却前夜',
+        color: '#CBD5E1',
+        btnTextColor: '#0F172A',
+        borderAccent: '#CBD5E1',
+        isSilver: true,
+        isDarkAccent: false,
+        resetHour: 15,
+        rate: 200,
+        hasMonologue: false,
+        stoneName: '銀芯',
+        stones: 0,
+        monologue: 0,
+        memo: '',
+        history: []
+      },
+      {
+        id: 'neoarte',
+        legacyIds: ['neoate'],
+        name: 'ネオアテ',
+        color: '#F596AA',
+        btnTextColor: '#111827',
+        borderAccent: '#F596AA',
+        isSilver: false,
+        isDarkAccent: false,
+        resetHour: 5,
+        rate: 150,
+        hasMonologue: false,
+        stoneName: '石',
+        stones: 0,
+        monologue: 0,
+        memo: '',
+        history: []
+      },
+      {
+        id: 'twisted',
+        legacyIds: ['twst'],
+        name: 'ツイステ',
+        color: '#1c1c1c',
+        btnTextColor: '#FFFFFF',
+        borderAccent: '#64748B',
+        isSilver: false,
+        isDarkAccent: true,
+        resetHour: 0,
+        rate: 30,
+        hasMonologue: false,
+        stoneName: '魔法石',
+        stones: 0,
+        monologue: 0,
+        memo: '',
+        history: []
+      }
+    ];
+
+    const STORAGE_KEY = 'gacha_login_tracker_ipad_v1';
+    const THEME_KEY = 'gacha_login_tracker_theme';
+
+    let appState = {
+      games: []
+    };
+
+    // モーダル操作用の状態変数
+    let activeNumpad = {
+      gameId: null,
+      field: 'stones', // 'stones' or 'monologue'
+      valueStr: '0'
+    };
+    let activeSettingsGameId = null;
+    let activeHistoryGameId = null;
+
+    // ==========================================
+    // 2. データ永続化（localStorage）と自動マイグレーション
+    //    ※古い3タイトル分のみ保存されていた場合でも、
+    //      不足しているタイトルを自動補完し全6タイトルを復元します。
+    // ==========================================
+    function loadState() {
+      let savedGames = [];
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.games)) {
+            savedGames = parsed.games;
+          }
+        }
+      } catch (e) {
+        console.error('Failed to load state:', e);
+      }
+
+      // DEFAULT_GAMES の順番と定義をベースに、既存ユーザーデータを安全にマージ
+      appState.games = DEFAULT_GAMES.map(defGame => {
+        const matchIds = [defGame.id, ...(defGame.legacyIds || [])];
+        const saved = savedGames.find(g => g && matchIds.includes(g.id));
+
+        if (!saved) {
+          return JSON.parse(JSON.stringify(defGame));
+        }
+
+        const merged = {
+          ...JSON.parse(JSON.stringify(defGame)),
+          stones: typeof saved.stones === 'number' ? saved.stones : 0,
+          monologue: typeof saved.monologue === 'number' ? saved.monologue : 0,
+          memo: typeof saved.memo === 'string' ? saved.memo : '',
+          history: Array.isArray(saved.history) ? saved.history : [],
+          rate: (typeof saved.rate === 'number' && saved.rate > 0) ? saved.rate : defGame.rate,
+          resetHour: (typeof saved.resetHour === 'number' && saved.resetHour >= 0 && saved.resetHour <= 23)
+            ? saved.resetHour
+            : defGame.resetHour
+        };
+
+        // スパリクの正式レート(150)保証と仮フラグ削除
+        if (merged.id === 'sparik') {
+          delete merged.isRateUnset;
+        }
+        return merged;
+      });
+
+      // 補完・マイグレーション結果を即座に保存
+      saveState();
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        console.error('Failed to save state:', e);
+        showToast('データの保存に失敗しました', 'error');
+      }
+    }
+
+    function initTheme() {
+      const savedTheme = localStorage.getItem(THEME_KEY);
+      if (savedTheme === 'light') {
+        document.documentElement.classList.remove('dark');
+      } else {
+        document.documentElement.classList.add('dark');
+      }
+    }
+
+    function toggleTheme() {
+      const html = document.documentElement;
+      if (html.classList.contains('dark')) {
+        html.classList.remove('dark');
+        localStorage.setItem(THEME_KEY, 'light');
+      } else {
+        html.classList.add('dark');
+        localStorage.setItem(THEME_KEY, 'dark');
+      }
+    }
+
+    // ==========================================
+    // 3. ゲーム内日付サイクル判定ロジック
+    // ==========================================
+    function getGameCycleDate(resetHour, dateObj = new Date()) {
+      const adjusted = new Date(dateObj.getTime() - resetHour * 60 * 60 * 1000);
+      const y = adjusted.getFullYear();
+      const m = String(adjusted.getMonth() + 1).padStart(2, '0');
+      const d = String(adjusted.getDate()).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    function getTimeUntilReset(resetHour, now = new Date()) {
+      const target = new Date(now);
+      target.setHours(resetHour, 0, 0, 0);
+      if (now >= target) {
+        target.setDate(target.getDate() + 1);
+      }
+      const diffMs = target - now;
+      const diffHrs = Math.floor(diffMs / (1000 * 60 * 60));
+      const diffMins = Math.floor((diffMs % (1000 * 60 * 60)) / (1000 * 60));
+      return `${resetHour}:00切替 (あと${diffHrs}時間${diffMins}分)`;
+    }
+
+    function isLoggedInToday(game) {
+      const currentCycle = getGameCycleDate(game.resetHour);
+      return game.history.some(h => h.cycleDate === currentCycle);
+    }
+
+    function calculatePulls(game) {
+      const stonePulls = Math.floor((game.stones || 0) / (game.rate || 1));
+      const monoPulls = game.hasMonologue ? (game.monologue || 0) : 0;
+      return {
+        stonePulls,
+        monoPulls,
+        totalPulls: stonePulls + monoPulls
+      };
+    }
+
+    // ==========================================
+    // 4. メインカードグリッドの描画（全6タイトル 2列 × 3段）
+    // ==========================================
+    function renderCards() {
+      const grid = document.getElementById('games-grid');
+      const now = new Date();
+      let completedCount = 0;
+
+      grid.innerHTML = appState.games.map(game => {
+        const loggedIn = isLoggedInToday(game);
+        if (loggedIn) completedCount++;
+
+        const currentCycle = getGameCycleDate(game.resetHour, now);
+        const todayRecord = game.history.find(h => h.cycleDate === currentCycle);
+        const prevRecord = game.history.find(h => h.cycleDate !== currentCycle);
+
+        // 前回記録からの増減計算
+        let diffText = '';
+        if (todayRecord && prevRecord) {
+          const diff = todayRecord.stones - prevRecord.stones;
+          if (diff > 0) diffText = `<span class="text-emerald-500 font-bold">+${diff.toLocaleString()}</span>`;
+          else if (diff < 0) diffText = `<span class="text-rose-500 font-bold">${diff.toLocaleString()}</span>`;
+          else diffText = `<span class="text-slate-400">±0</span>`;
+        } else if (!todayRecord && game.history.length > 0) {
+          const last = game.history[0];
+          const diff = game.stones - last.stones;
+          if (diff > 0) diffText = `<span class="text-emerald-500 font-bold">+${diff.toLocaleString()}</span>`;
+          else if (diff < 0) diffText = `<span class="text-rose-500 font-bold">${diff.toLocaleString()}</span>`;
+        }
+
+        const { stonePulls, monoPulls, totalPulls } = calculatePulls(game);
+
+        // カードの枠線・背景スタイル
+        let cardBorderStyle = '';
+        if (!loggedIn) {
+          cardBorderStyle = game.isSilver
+            ? 'border-2 border-slate-300 dark:border-slate-300 shadow-card-active'
+            : 'border-2 shadow-card-active';
+        } else {
+          cardBorderStyle = 'border border-slate-200/90 dark:border-slate-800 opacity-90';
+        }
+
+        const customBorderInline = (!loggedIn && !game.isSilver)
+          ? `border-color: ${game.borderAccent};`
+          : '';
+
+        // ログインボタンのスタイル生成
+        let loginBtnHtml = '';
+        if (!loggedIn) {
+          if (game.isSilver) {
+            loginBtnHtml = `
+              <button onclick="handleLogin('${game.id}')" class="w-full py-2.5 sm:py-3 px-4 rounded-2xl bg-silver-metallic text-slate-900 font-black text-sm sm:text-base shadow-md hover:brightness-105 active:scale-[0.98] transition flex items-center justify-center gap-2 border border-white/80">
+                <span class="w-2.5 h-2.5 rounded-full bg-slate-900 animate-pulse"></span>
+                <span>ログイン記録する</span>
+              </button>
+            `;
+          } else if (game.isDarkAccent) {
+            loginBtnHtml = `
+              <button onclick="handleLogin('${game.id}')" style="background-color: ${game.color}; color: ${game.btnTextColor};" class="w-full py-2.5 sm:py-3 px-4 rounded-2xl font-black text-sm sm:text-base shadow-md hover:brightness-125 active:scale-[0.98] transition flex items-center justify-center gap-2 border border-slate-500">
+                <span class="w-2.5 h-2.5 rounded-full bg-white animate-pulse"></span>
+                <span>ログイン記録する</span>
+              </button>
+            `;
+          } else {
+            loginBtnHtml = `
+              <button onclick="handleLogin('${game.id}')" style="background-color: ${game.color}; color: ${game.btnTextColor};" class="w-full py-2.5 sm:py-3 px-4 rounded-2xl font-black text-sm sm:text-base shadow-md hover:brightness-105 active:scale-[0.98] transition flex items-center justify-center gap-2">
+                <span class="w-2.5 h-2.5 rounded-full animate-pulse" style="background-color: ${game.btnTextColor};"></span>
+                <span>ログイン記録する</span>
+              </button>
+            `;
+          }
+        } else {
+          // ログイン済み状態
+          const timeStr = todayRecord ? new Date(todayRecord.timestamp).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }) : '';
+          loginBtnHtml = `
+            <div class="flex items-center gap-2">
+              <button onclick="handleUpdateTodayRecord('${game.id}')" class="flex-1 py-2.5 px-3 rounded-2xl bg-slate-200/80 dark:bg-slate-800/90 text-slate-700 dark:text-slate-200 font-bold text-xs sm:text-sm flex items-center justify-center gap-1.5 hover:bg-slate-300/80 dark:hover:bg-slate-700 transition active:scale-[0.98]" title="タップで現在の石数を今日の記録に上書き更新">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 text-emerald-500 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                <span>本日ログイン済 (${timeStr})</span>
+              </button>
+              <button onclick="undoTodayLogin('${game.id}')" class="p-2.5 rounded-2xl bg-slate-100 dark:bg-slate-800/60 hover:bg-rose-100 dark:hover:bg-rose-950/60 text-slate-400 hover:text-rose-500 transition active:scale-95" title="本日のログイン記録を取り消す">
+                <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7v6h6"/><path d="M21 17a9 9 0 0 0-9-9 9 9 0 0 0-6 2.3L3 13"/></svg>
+              </button>
+            </div>
+          `;
+        }
+
+        // アクセントバッジ（タイトル横の色見本）
+        const titleBadgeClass = game.isSilver ? 'badge-silver-metallic' : '';
+        const titleBadgeStyle = game.isSilver
+          ? ''
+          : `background-color: ${game.color}; ${game.isDarkAccent ? 'border: 1px solid #64748B;' : ''}`;
+
+        // 石数表示エリア（リバース：1999だけモノロー欄を追加）
+        let resourceSectionHtml = '';
+        if (game.hasMonologue) {
+          resourceSectionHtml = `
+            <div class="space-y-1.5">
+              <div class="grid grid-cols-12 gap-2 items-stretch">
+                <!-- 雨の雫（石）入力ボックス -->
+                <div onclick="openNumpad('${game.id}', 'stones')" class="col-span-7 bg-slate-50 dark:bg-slate-950/70 hover:bg-slate-100 dark:hover:bg-slate-800/80 border border-slate-200 dark:border-slate-800 rounded-2xl px-3 py-2 cursor-pointer transition flex flex-col justify-between">
+                  <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-bold text-slate-400">${game.stoneName}（タップ入力）</span>
+                    <span class="text-[11px] tabular-nums">${diffText}</span>
+                  </div>
+                  <div class="flex items-baseline justify-between mt-0.5">
+                    <span class="text-xl sm:text-2xl font-black tracking-tight tabular-nums">${game.stones.toLocaleString()}</span>
+                    <span class="text-xs font-bold text-slate-400">(${stonePulls}連)</span>
+                  </div>
+                </div>
+
+                <!-- モノロー入力ボックス -->
+                <div onclick="openNumpad('${game.id}', 'monologue')" class="col-span-5 bg-amber-500/10 dark:bg-amber-500/10 hover:bg-amber-500/20 border border-amber-500/30 rounded-2xl px-3 py-2 cursor-pointer transition flex flex-col justify-between">
+                  <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-bold text-amber-600 dark:text-amber-400">モノロー</span>
+                    <span class="text-[10px] font-bold text-amber-600/70 dark:text-amber-400/70">単発券</span>
+                  </div>
+                  <div class="flex items-baseline justify-between mt-0.5">
+                    <span class="text-xl sm:text-2xl font-black tracking-tight tabular-nums text-amber-700 dark:text-amber-300">${(game.monologue || 0).toLocaleString()}</span>
+                    <span class="text-xs font-bold text-amber-600/80 dark:text-amber-400/80">個</span>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 合算連数サマリーバー -->
+              <div class="flex items-center justify-between px-3 py-1 rounded-xl bg-slate-100/90 dark:bg-slate-800/70 text-xs">
+                <span class="text-slate-500 dark:text-slate-400 font-medium truncate">${game.memo ? `📝 ${game.memo}` : '合算ガチャ可能回数'}</span>
+                <span class="font-black text-slate-800 dark:text-slate-100 shrink-0">
+                  合計 <span class="text-sm text-orange-500 dark:text-orange-400">${totalPulls}</span> 連分 <span class="text-[11px] font-normal text-slate-400">(雫${stonePulls}連+モノロー${monoPulls}個)</span>
+                </span>
+              </div>
+            </div>
+          `;
+        } else {
+          resourceSectionHtml = `
+            <div class="space-y-1.5">
+              <div onclick="openNumpad('${game.id}', 'stones')" class="bg-slate-50 dark:bg-slate-950/70 hover:bg-slate-100 dark:hover:bg-slate-800/80 border border-slate-200 dark:border-slate-800 rounded-2xl px-3.5 py-2 cursor-pointer transition flex items-center justify-between">
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span class="text-[11px] font-bold text-slate-400">現在の${game.stoneName}数（タップで入力）</span>
+                    <span class="text-[11px] tabular-nums">${diffText}</span>
+                  </div>
+                  <div class="flex items-baseline gap-1.5 mt-0.5">
+                    <span class="text-2xl sm:text-[26px] font-black tracking-tight tabular-nums">${game.stones.toLocaleString()}</span>
+                    <span class="text-xs font-bold text-slate-400">個</span>
+                  </div>
+                </div>
+                <div class="text-right">
+                  <span class="inline-block px-2.5 py-1 rounded-xl bg-slate-200/80 dark:bg-slate-800 text-xs sm:text-sm font-black tabular-nums">
+                    ${totalPulls} <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400">連分</span>
+                  </span>
+                </div>
+              </div>
+              ${game.memo ? `
+                <div class="px-2.5 py-1 rounded-xl bg-slate-100/80 dark:bg-slate-800/60 text-[11px] text-slate-500 dark:text-slate-400 truncate">
+                  📝 ${game.memo}
+                </div>
+              ` : ''}
+            </div>
+          `;
+        }
+
+        return `
+          <div class="bg-white dark:bg-slate-900 rounded-3xl p-3.5 sm:p-4 flex flex-col justify-between gap-2.5 card-transition ${cardBorderStyle}" style="${customBorderInline}">
+            <!-- 上段：タイトル・リセット時間・アイコンボタン -->
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <span class="w-4 h-7 rounded-lg shrink-0 shadow-inner ${titleBadgeClass}" style="${titleBadgeStyle}"></span>
+                <div class="min-w-0">
+                  <div class="flex items-center gap-1.5">
+                    <h2 class="text-base sm:text-lg font-black truncate tracking-tight">${game.name}</h2>
+                    ${!loggedIn
+                      ? '<span class="px-1.5 py-0.5 text-[10px] font-extrabold rounded-md bg-rose-500/15 text-rose-500 shrink-0">未ログイン</span>'
+                      : '<span class="px-1.5 py-0.5 text-[10px] font-extrabold rounded-md bg-emerald-500/15 text-emerald-500 shrink-0">ログイン済</span>'
+                    }
+                  </div>
+                  <div class="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400 font-medium truncate">
+                    <span>${getTimeUntilReset(game.resetHour, now)}</span>
+                    <span>•</span>
+                    <button onclick="openSettingsModal('${game.id}')" class="hover:text-indigo-500 underline decoration-dotted underline-offset-2 shrink-0">
+                      ${game.rate}個/1連
+                    </button>
+                  </div>
+                </div>
+              </div>
+
+              <!-- 右上：履歴グラフ＆設定ボタン -->
+              <div class="flex items-center gap-1 shrink-0">
+                <button onclick="openHistoryModal('${game.id}')" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-indigo-100 dark:hover:bg-indigo-950 text-slate-600 dark:text-slate-300 hover:text-indigo-600 dark:hover:text-indigo-400 transition active:scale-95" title="履歴・推移グラフ">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                </button>
+                <button onclick="openSettingsModal('${game.id}')" class="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 transition active:scale-95" title="レート・時間設定">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4 sm:w-5 sm:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                </button>
+              </div>
+            </div>
+
+            <!-- 中段：石数＆連数（リバースはモノロー別枠＋合算表示付き） -->
+            ${resourceSectionHtml}
+
+            <!-- 下段：ログインボタン -->
+            <div>
+              ${loginBtnHtml}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // ヘッダーの進捗バッジ更新（6タイトル基準）
+      const badge = document.getElementById('login-progress-badge');
+      badge.textContent = `${completedCount} / ${appState.games.length} 完了`;
+      if (completedCount === appState.games.length) {
+        badge.className = 'px-2.5 py-0.5 text-xs font-bold rounded-full bg-emerald-100 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800';
+      } else {
+        badge.className = 'px-2.5 py-0.5 text-xs font-bold rounded-full bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800';
+      }
+    }
+
+    // ==========================================
+    // 5. ログイン記録・更新アクション
+    // ==========================================
+    function handleLogin(gameId) {
+      const game = appState.games.find(g => g.id === gameId);
+      if (!game) return;
+
+      const currentCycle = getGameCycleDate(game.resetHour);
+      const { totalPulls } = calculatePulls(game);
+
+      const prevRecord = game.history.find(h => h.cycleDate !== currentCycle);
+      const diffStones = prevRecord ? (game.stones - prevRecord.stones) : 0;
+
+      const existingIdx = game.history.findIndex(h => h.cycleDate === currentCycle);
+      const record = {
+        cycleDate: currentCycle,
+        timestamp: new Date().toISOString(),
+        stones: game.stones,
+        monologue: game.hasMonologue ? (game.monologue || 0) : 0,
+        diffStones,
+        totalPulls
+      };
+
+      if (existingIdx >= 0) {
+        game.history[existingIdx] = record;
+      } else {
+        game.history.unshift(record);
+      }
+
+      if (game.history.length > 180) {
+        game.history = game.history.slice(0, 180);
+      }
+
+      saveState();
+      renderCards();
+      showToast(`「${game.name}」のログインを記録しました！`);
+    }
+
+    function handleUpdateTodayRecord(gameId) {
+      const game = appState.games.find(g => g.id === gameId);
+      if (!game) return;
+      handleLogin(gameId);
+      showToast(`「${game.name}」の本日記録を最新の数値で更新しました`);
+    }
+
+    function undoTodayLogin(gameId) {
+      const game = appState.games.find(g => g.id === gameId);
+      if (!game) return;
+      const currentCycle = getGameCycleDate(game.resetHour);
+      game.history = game.history.filter(h => h.cycleDate !== currentCycle);
+      saveState();
+      renderCards();
+      showToast(`「${game.name}」の本日ログインを取り消しました`);
+    }
+
+    // ==========================================
+    // 6. 電卓風テンキーポップアップ制御
+    // ==========================================
+    function openNumpad(gameId, field) {
+      const game = appState.games.find(g => g.id === gameId);
+      if (!game) return;
+
+      activeNumpad = {
+        gameId,
+        field,
+        valueStr: String(field === 'monologue' ? (game.monologue || 0) : (game.stones || 0))
+      };
+
+      document.getElementById('numpad-game-name').textContent = game.name;
+      document.getElementById('numpad-field-label').textContent =
+        field === 'monologue' ? 'モノローの所持数を入力' : `現在の${game.stoneName}数を入力`;
+      document.getElementById('numpad-unit').textContent = '個';
+
+      const quickContainer = document.getElementById('numpad-quick-buttons');
+      if (field === 'monologue') {
+        quickContainer.innerHTML = `
+          <button onclick="numpadAdd(-10)" class="py-2 rounded-xl bg-rose-500/10 text-rose-500 font-bold text-xs active:scale-95">-10</button>
+          <button onclick="numpadAdd(-1)" class="py-2 rounded-xl bg-rose-500/10 text-rose-500 font-bold text-xs active:scale-95">-1</button>
+          <button onclick="numpadAdd(1)" class="py-2 rounded-xl bg-emerald-500/10 text-emerald-500 font-bold text-xs active:scale-95">+1</button>
+          <button onclick="numpadAdd(10)" class="py-2 rounded-xl bg-emerald-500/10 text-emerald-500 font-bold text-xs active:scale-95">+10</button>
+        `;
+      } else {
+        const tenPullCost = game.rate * 10;
+        quickContainer.innerHTML = `
+          <button onclick="numpadAdd(-${tenPullCost})" class="py-2 rounded-xl bg-rose-500/10 text-rose-500 font-bold text-xs active:scale-95">-${tenPullCost}(10連)</button>
+          <button onclick="numpadAdd(-100)" class="py-2 rounded-xl bg-rose-500/10 text-rose-500 font-bold text-xs active:scale-95">-100</button>
+          <button onclick="numpadAdd(100)" class="py-2 rounded-xl bg-emerald-500/10 text-emerald-500 font-bold text-xs active:scale-95">+100</button>
+          <button onclick="numpadAdd(300)" class="py-2 rounded-xl bg-emerald-500/10 text-emerald-500 font-bold text-xs active:scale-95">+300</button>
+        `;
+      }
+
+      updateNumpadDisplay();
+      const modal = document.getElementById('numpad-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeNumpadModal() {
+      const modal = document.getElementById('numpad-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function updateNumpadDisplay() {
+      const num = parseInt(activeNumpad.valueStr, 10) || 0;
+      document.getElementById('numpad-display').textContent = num.toLocaleString();
+    }
+
+    function numpadPress(digit) {
+      if (activeNumpad.valueStr === '0') {
+        activeNumpad.valueStr = digit;
+      } else if (activeNumpad.valueStr.length < 8) {
+        activeNumpad.valueStr += digit;
+      }
+      updateNumpadDisplay();
+    }
+
+    function numpadClear() {
+      activeNumpad.valueStr = '0';
+      updateNumpadDisplay();
+    }
+
+    function numpadBackspace() {
+      if (activeNumpad.valueStr.length <= 1) {
+        activeNumpad.valueStr = '0';
+      } else {
+        activeNumpad.valueStr = activeNumpad.valueStr.slice(0, -1);
+      }
+      updateNumpadDisplay();
+    }
+
+    function numpadAdd(delta) {
+      const current = parseInt(activeNumpad.valueStr, 10) || 0;
+      const next = Math.max(0, current + delta);
+      activeNumpad.valueStr = String(next);
+      updateNumpadDisplay();
+    }
+
+    function confirmNumpad(alsoRecordLogin) {
+      const game = appState.games.find(g => g.id === activeNumpad.gameId);
+      if (!game) return;
+
+      const val = Math.max(0, parseInt(activeNumpad.valueStr, 10) || 0);
+      if (activeNumpad.field === 'monologue') {
+        game.monologue = val;
+      } else {
+        game.stones = val;
+      }
+
+      closeNumpadModal();
+
+      if (alsoRecordLogin) {
+        handleLogin(game.id);
+      } else {
+        saveState();
+        renderCards();
+        showToast(`「${game.name}」の数値を更新しました`);
+      }
+    }
+
+    // ==========================================
+    // 7. 履歴・推移グラフモーダル制御（個別削除にも対応）
+    // ==========================================
+    function openHistoryModal(gameId) {
+      const game = appState.games.find(g => g.id === gameId);
+      if (!game) return;
+      activeHistoryGameId = gameId;
+
+      document.getElementById('history-modal-title').textContent = `${game.name} の履歴・推移`;
+      const dot = document.getElementById('history-color-dot');
+      dot.style.backgroundColor = game.color;
+
+      document.getElementById('history-col-stones').textContent = game.hasMonologue
+        ? `${game.stoneName} / モノロー`
+        : game.stoneName;
+
+      // グラフ描画（古い順＝左から右へ並べる）
+      const recentRecords = [...game.history].slice(0, 14).reverse();
+      renderSvgChart(game, recentRecords);
+
+      // テーブル描画（新しい順）
+      const tbody = document.getElementById('history-table-body');
+      const tableRecords = game.history.slice(0, 30);
+
+      if (tableRecords.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" class="py-8 text-center text-slate-400 text-xs">
+              まだログイン記録がありません。「ログイン記録する」を押すとここに履歴が貯まります。
+            </td>
+          </tr>
+        `;
+      } else {
+        tbody.innerHTML = tableRecords.map((rec, idx) => {
+          const prevRec = tableRecords[idx + 1];
+          let diffHtml = '<span class="text-slate-400">-</span>';
+          if (prevRec) {
+            const diff = rec.stones - prevRec.stones;
+            if (diff > 0) diffHtml = `<span class="text-emerald-500 font-bold">+${diff.toLocaleString()}</span>`;
+            else if (diff < 0) diffHtml = `<span class="text-rose-500 font-bold">${diff.toLocaleString()}</span>`;
+            else diffHtml = `<span class="text-slate-400">±0</span>`;
+          }
+
+          const timeStr = new Date(rec.timestamp).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
+          const stoneCell = game.hasMonologue
+            ? `${rec.stones.toLocaleString()} <span class="text-xs text-amber-500 font-bold">/ ${rec.monologue || 0}個</span>`
+            : `${rec.stones.toLocaleString()}`;
+
+          return `
+            <tr class="hover:bg-slate-50 dark:hover:bg-slate-800/40">
+              <td class="py-2.5 px-3 font-semibold text-xs">${rec.cycleDate}</td>
+              <td class="py-2.5 px-3 text-xs text-slate-400">${timeStr}</td>
+              <td class="py-2.5 px-3 text-right font-bold">${stoneCell}</td>
+              <td class="py-2.5 px-3 text-right text-xs">${diffHtml}</td>
+              <td class="py-2.5 px-3 text-right font-black text-indigo-500 dark:text-indigo-400">${rec.totalPulls}連</td>
+              <td class="py-2.5 px-2 text-center">
+                <button onclick="deleteHistoryRecord('${game.id}', '${rec.cycleDate}')" class="p-1.5 rounded-lg text-slate-400 hover:text-rose-500 hover:bg-rose-500/10 transition" title="この日の記録を削除">
+                  <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                </button>
+              </td>
+            </tr>
+          `;
+        }).join('');
+      }
+
+      const modal = document.getElementById('history-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function deleteHistoryRecord(gameId, cycleDate) {
+      const game = appState.games.find(g => g.id === gameId);
+      if (!game) return;
+      game.history = game.history.filter(h => h.cycleDate !== cycleDate);
+      saveState();
+      renderCards();
+      openHistoryModal(gameId);
+      showToast(`${cycleDate} の記録を削除しました`);
+    }
+
+    function renderSvgChart(game, records) {
+      const container = document.getElementById('chart-container');
+      const summaryEl = document.getElementById('chart-summary');
+
+      if (records.length < 2) {
+        summaryEl.textContent = '';
+        container.innerHTML = `
+          <div class="w-full h-full flex items-center justify-center text-xs text-slate-400 text-center px-4">
+            2日以上のログイン記録が貯まると、ここにガチャ連数の推移グラフが自動描画されます。
+          </div>
+        `;
+        return;
+      }
+
+      const values = records.map(r => r.totalPulls);
+      const minVal = Math.min(...values);
+      const maxVal = Math.max(...values);
+      const range = Math.max(1, maxVal - minVal);
+      const padMin = Math.max(0, minVal - Math.ceil(range * 0.15));
+      const padMax = maxVal + Math.ceil(range * 0.15) + 1;
+      const padRange = padMax - padMin;
+
+      const latestPulls = values[values.length - 1];
+      const firstPulls = values[0];
+      const deltaPulls = latestPulls - firstPulls;
+      summaryEl.textContent = `期間増減: ${deltaPulls >= 0 ? '+' : ''}${deltaPulls}連分`;
+
+      const width = 560;
+      const height = 160;
+      const padLeft = 36;
+      const padRight = 16;
+      const padTop = 16;
+      const padBottom = 24;
+      const plotW = width - padLeft - padRight;
+      const plotH = height - padTop - padBottom;
+
+      const strokeColor = game.isDarkAccent ? '#94A3B8' : (game.isSilver ? '#94A3B8' : game.color);
+
+      const points = records.map((rec, i) => {
+        const x = padLeft + (i / (records.length - 1)) * plotW;
+        const y = padTop + plotH - ((rec.totalPulls - padMin) / padRange) * plotH;
+        return { x, y, rec };
+      });
+
+      const polylinePoints = points.map(p => `${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+      const areaPoints = `${points[0].x.toFixed(1)},${padTop + plotH} ${polylinePoints} ${points[points.length - 1].x.toFixed(1)},${padTop + plotH}`;
+
+      const dotsHtml = points.map(p => `
+        <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="4" fill="${strokeColor}" stroke="#ffffff" stroke-width="1.5" />
+        <text x="${p.x.toFixed(1)}" y="${(p.y - 8).toFixed(1)}" text-anchor="middle" font-size="10" font-weight="bold" fill="currentColor" class="text-slate-600 dark:text-slate-300">${p.rec.totalPulls}</text>
+        <text x="${p.x.toFixed(1)}" y="${height - 6}" text-anchor="middle" font-size="9" fill="#94A3B8">${p.rec.cycleDate.slice(5)}</text>
+      `).join('');
+
+      container.innerHTML = `
+        <svg viewBox="0 0 ${width} ${height}" class="w-full h-full overflow-visible">
+          <defs>
+            <linearGradient id="grad-${game.id}" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="${strokeColor}" stop-opacity="0.35"/>
+              <stop offset="100%" stop-color="${strokeColor}" stop-opacity="0.0"/>
+            </linearGradient>
+          </defs>
+          <line x1="${padLeft}" y1="${padTop}" x2="${width - padRight}" y2="${padTop}" stroke="#94A3B8" stroke-opacity="0.2" stroke-dasharray="3 3" />
+          <line x1="${padLeft}" y1="${padTop + plotH}" x2="${width - padRight}" y2="${padTop + plotH}" stroke="#94A3B8" stroke-opacity="0.3" />
+          <text x="${padLeft - 6}" y="${padTop + 4}" text-anchor="end" font-size="9" fill="#94A3B8">${padMax}連</text>
+          <text x="${padLeft - 6}" y="${padTop + plotH}" text-anchor="end" font-size="9" fill="#94A3B8">${padMin}連</text>
+          <polygon points="${areaPoints}" fill="url(#grad-${game.id})" />
+          <polyline fill="none" stroke="${strokeColor}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" points="${polylinePoints}" />
+          ${dotsHtml}
+        </svg>
+      `;
+    }
+
+    function closeHistoryModal() {
+      const modal = document.getElementById('history-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    // ==========================================
+    // 8. ゲーム個別設定モーダル制御
+    // ==========================================
+    function openSettingsModal(gameId) {
+      const game = appState.games.find(g => g.id === gameId);
+      if (!game) return;
+      activeSettingsGameId = gameId;
+
+      document.getElementById('settings-modal-title').textContent = `${game.name} の設定`;
+      document.getElementById('setting-rate-input').value = game.rate;
+      document.getElementById('setting-memo-input').value = game.memo || '';
+
+      const select = document.getElementById('setting-reset-input');
+      select.innerHTML = Array.from({ length: 24 }, (_, h) => {
+        const selected = h === game.resetHour ? 'selected' : '';
+        return `<option value="${h}" ${selected}>毎日 ${h}:00 に日付切り替え</option>`;
+      }).join('');
+
+      const modal = document.getElementById('settings-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeSettingsModal() {
+      const modal = document.getElementById('settings-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function saveGameSettings() {
+      const game = appState.games.find(g => g.id === activeSettingsGameId);
+      if (!game) return;
+
+      const newRate = parseInt(document.getElementById('setting-rate-input').value, 10);
+      const newReset = parseInt(document.getElementById('setting-reset-input').value, 10);
+      const newMemo = document.getElementById('setting-memo-input').value.trim();
+
+      if (newRate && newRate > 0) {
+        game.rate = newRate;
+      }
+      if (!isNaN(newReset) && newReset >= 0 && newReset <= 23) {
+        game.resetHour = newReset;
+      }
+      game.memo = newMemo;
+
+      saveState();
+      renderCards();
+      closeSettingsModal();
+      showToast(`「${game.name}」の設定を保存しました`);
+    }
+
+    // ==========================================
+    // 9. バックアップ（JSON書き出し・読み込み）
+    // ==========================================
+    function openBackupModal() {
+      const textarea = document.getElementById('backup-textarea');
+      textarea.value = JSON.stringify(appState, null, 2);
+      const modal = document.getElementById('backup-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeBackupModal() {
+      const modal = document.getElementById('backup-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function exportJsonToClipboard() {
+      const textarea = document.getElementById('backup-textarea');
+      textarea.value = JSON.stringify(appState, null, 2);
+      textarea.select();
+      document.execCommand('copy');
+      showToast('バックアップデータをクリップボードにコピーしました');
+    }
+
+    function downloadJsonFile() {
+      const dataStr = JSON.stringify(appState, null, 2);
+      const blob = new Blob([dataStr], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      const today = new Date().toISOString().slice(0, 10);
+      a.href = url;
+      a.download = `gacha_stones_backup_${today}.json`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast('JSONファイルをダウンロードしました');
+    }
+
+    function importJsonFromTextarea() {
+      const raw = document.getElementById('backup-textarea').value.trim();
+      if (!raw) {
+        showToast('復元するJSONデータを貼り付けてください', 'error');
+        return;
+      }
+      try {
+        const parsed = JSON.parse(raw);
+        if (!parsed || !Array.isArray(parsed.games)) {
+          throw new Error('Invalid format');
+        }
+        appState.games = DEFAULT_GAMES.map(defGame => {
+          const matchIds = [defGame.id, ...(defGame.legacyIds || [])];
+          const found = parsed.games.find(g => g && matchIds.includes(g.id));
+          return found ? { ...JSON.parse(JSON.stringify(defGame)), ...found, id: defGame.id } : JSON.parse(JSON.stringify(defGame));
+        });
+        saveState();
+        renderCards();
+        closeBackupModal();
+        showToast('バックアップデータから復元しました！');
+      } catch (e) {
+        showToast('JSONの形式が正しくありません', 'error');
+      }
+    }
+
+    // ==========================================
+    // 10. トースト通知 & リアルタイム時計更新
+    // ==========================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const bgClass = type === 'error'
+        ? 'bg-rose-600 text-white'
+        : 'bg-slate-800 dark:bg-slate-100 text-white dark:text-slate-900';
+
+      toast.className = `${bgClass} px-4 py-2.5 rounded-2xl text-xs sm:text-sm font-bold shadow-xl transition-all duration-300 transform translate-y-2 opacity-0`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      requestAnimationFrame(() => {
+        toast.classList.remove('translate-y-2', 'opacity-0');
+      });
+
+      setTimeout(() => {
+        toast.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => toast.remove(), 300);
+      }, 2400);
+    }
+
+    function updateClockAndCheckReset() {
+      const now = new Date();
+      const weekdays = ['日', '月', '火', '水', '木', '金', '土'];
+      const dateStr = `${now.getFullYear()}年${now.getMonth() + 1}月${now.getDate()}日(${weekdays[now.getDay()]})`;
+      const timeStr = now.toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      document.getElementById('current-clock').textContent = `${dateStr} ${timeStr}`;
+
+      if (now.getSeconds() === 0) {
+        renderCards();
+      }
+    }
+
+    // ==========================================
+    // アプリ起動処理
+    // ==========================================
+    window.addEventListener('DOMContentLoaded', () => {
+      initTheme();
+      loadState();
+      renderCards();
+      updateClockAndCheckReset();
+      setInterval(updateClockAndCheckReset, 1000);
+    });
+  </script>
+</body>
+</html>
